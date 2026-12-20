@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smoothie machine sites: Manchester vs London</title>
+<meta name="claude:search" content="Side-by-side interactive maps of Greater Manchester and Greater London convenience stores and petrol forecourts, showing which host Costa Express machines. One set of weighting sliders scores every site in both cities, a score threshold builds a shortlist, and counts of matching sites are compared city by city, with census shading, heatmaps, gyms, colleges, smoothie outlets and CSV export. Dark navy site-selection comparison tool.">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--bg2:#121d47;--line:#26326a;--ink:#eef1ff;--mute:#a9b2dd;--c1:#3b4fd8;--c2:#4fc1c6;--c3:#f7e463;--c4:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.05}
+.wrap{max-width:1500px;margin:0 auto;padding:0 16px}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--c3);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:20px 0 12px;border-bottom:1px solid var(--line)}
+header h1{font-size:clamp(26px,3.6vw,42px);font-weight:800;max-width:34ch}
+header p{color:var(--mute);margin:8px 0 0;max-width:90ch;font-size:15px}
+</style>
+<header><div class="wrap">
+  <h1 id="headline">Where would a smoothie machine work best: Greater Manchester or Greater London?</h1>
+  <p>One set of weights scores every confirmed convenience store and petrol forecourt in both cities. Set the minimum score to build a shortlist, then compare how many sites qualify in each city. Yellow-ringed dots already have a Costa Express machine. Teal dots have no Costa machine yet.</p>
+</div></header>
+
+<style>
+.ctrl{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:14px;padding-top:14px}
+@media(max-width:1100px){.ctrl{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font-size:17px;margin-bottom:6px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.btn{background:#1b2862;border:1px solid #33418a;border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer;font-size:14px}
+.btn:hover{background:#25347a}.btn.on{background:var(--c3);color:#0b1433;border-color:var(--c3);font-weight:700}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 16px}
+.sl{display:grid;grid-template-columns:1fr 30px;align-items:center;margin-top:4px}
+.sl label{font-size:14px}.sl output{text-align:right;font-weight:700;color:var(--c3)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--c3);height:24px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;min-height:30px}
+.chk input{width:18px;height:18px;accent-color:var(--c2)}
+.f{display:grid;gap:3px;margin-top:6px;font-size:13px;color:var(--mute)}
+.f select{background:#0b1433;border:1px solid #33418a;border-radius:8px;padding:7px;font-size:16px;color:var(--ink)}
+.thr{display:flex;align-items:center;gap:10px;margin-top:6px}
+.thr input{flex:1;accent-color:var(--c4);height:26px}
+.thr b{font:800 26px "Red Hat Display",sans-serif;color:var(--c4);min-width:2.2ch;text-align:right}
+.note{color:var(--mute);font-size:13px;margin:4px 0 0}
+</style>
+<div class="wrap ctrl">
+  <section class="panel">
+    <h2>Score weights (both cities)</h2>
+    <div class="presets" id="presets"></div>
+    <div class="sliders" id="sliders"></div>
+  </section>
+  <section class="panel">
+    <h2>Shortlist rule</h2>
+    <label for="thr" style="font-size:14px">Minimum score to count as a match</label>
+    <div class="thr"><input type="range" id="thr" min="0" max="100" step="1" value="65"><b id="thrOut">65</b></div>
+    <div class="f"><label for="norm">Compare each site against</label><select id="norm"><option value="all">Both cities together (fair city-to-city counts)</option><option value="city">Its own city only (best for picking sites within a city)</option></select></div>
+    <p class="note" id="normNote">Scores are percentiles across both cities together, so 65 means a site beats about 65% of all 6,482 sites on your weights.</p>
+    <label class="chk"><input type="checkbox" id="onlyMatch"> Show only matching sites on the maps</label>
+    <label class="chk"><input type="checkbox" id="showCosta" checked> Sites with Costa Express</label>
+    <label class="chk"><input type="checkbox" id="showGap" checked> Sites with no Costa machine yet</label>
+    <div class="f"><label for="fType">Site type</label><select id="fType"><option value="">All types</option></select></div>
+  </section>
+  <section class="panel">
+    <h2>Map layers</h2>
+    <div class="f"><label for="choro">Shade neighbourhoods by (Census 2021)</label>
+      <select id="choro"><option value="">None</option><option value="y">Aged 15 to 34 (%)</option><option value="st">Full-time students (%)</option><option value="pro">Managerial and professional (%)</option><option value="dens">Residents per km²</option></select></div>
+    <label class="chk"><input type="checkbox" id="heat"> Heatmap of Costa Express machines</label>
+    <label class="chk"><input type="checkbox" id="lComp" checked> Smoothie, juice and shake outlets</label>
+    <label class="chk"><input type="checkbox" id="lGym"> Gyms</label>
+    <label class="chk"><input type="checkbox" id="lEdu"> Universities and colleges</label>
+  </section>
+</div>
+
+<style>
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding-top:14px}
+@media(max-width:900px){.cmp{grid-template-columns:minmax(0,1fr)}}
+.city h2{font-size:24px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.city h2 small{font:500 13px "Red Hat Text",sans-serif;color:var(--mute)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.big div{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.big b{display:block;font:800 28px/1.1 "Red Hat Display",sans-serif}
+.big span{font-size:12px;color:var(--mute)}
+.big .m b{color:var(--c4)}.big .c b{color:var(--c3)}.big .g b{color:var(--c2)}
+.map{height:min(62vh,600px);min-height:380px;border-radius:12px;border:1px solid var(--line);background:#081030}
+.leaflet-container{background:#081030;font:13px/1.4 "Red Hat Text",sans-serif}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#f6f7ff;color:#0b1433}
+.leaflet-popup-content{margin:12px 14px;min-width:230px}
+.pp h3{font-size:17px;margin-bottom:2px}.pp .sub{color:#4a5280;font-size:12px;margin-bottom:6px}
+.pp .sc{font:800 22px "Red Hat Display",sans-serif}
+.pp table{border-collapse:collapse;width:100%;font-size:12px;margin-top:4px}.pp td{padding:1px 0}.pp td:last-child{text-align:right;font-weight:700}
+.pp .src{font-size:11px;color:#4a5280;margin-top:6px}
+.lalbl{color:rgba(238,241,255,.5);font:700 11px "Red Hat Display",sans-serif;white-space:nowrap;text-shadow:0 0 3px #081030}
+.cmpm{width:8px;height:8px;background:#ff8fd8;transform:rotate(45deg);border:1px solid #081030}
+.mrow{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.mrow .f{margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin-top:6px;align-items:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+.legend .bar{width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3),var(--c4))}
+</style>
+<div class="wrap cmp" id="cities"></div>
+
+<style>
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;padding:18px 16px 8px}
+@media(max-width:1000px){.below{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h2{font-size:22px;margin-bottom:4px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{text-align:left;color:var(--mute);font-weight:500;font-size:12px;padding:6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.t td{padding:6px;border-bottom:1px solid #1c2858;vertical-align:top}
+.t .n{text-align:right;font-variant-numeric:tabular-nums}
+.t tbody tr.click{cursor:pointer}.t tbody tr.click:hover{background:#1a2659}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#1f2c6b;color:var(--mute)}
+.pill.c{background:var(--c3);color:#0b1433;font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}
+.msg{font-size:13px;color:var(--c2)}
+.sbar{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-right:6px}
+</style>
+<div class="wrap below">
+  <section class="card">
+    <h2 id="cmpTitle">City comparison</h2>
+    <p class="note">Sites at or above your minimum score, under the current filters.</p>
+    <div class="scroll"><table class="t"><thead><tr><th>Measure</th><th class="n">Greater Manchester</th><th class="n">Greater London</th></tr></thead><tbody id="cmpRows"></tbody></table></div>
+  </section>
+  <section class="card">
+    <h2 id="rankTitle">Top matching sites</h2>
+    <div class="tools">
+      <div class="f" style="margin:0;display:flex;gap:6px;align-items:center"><label for="rCity">City</label><select id="rCity"><option value="0">Greater Manchester</option><option value="1">Greater London</option><option value="">Both</option></select></div>
+      <div class="f" style="margin:0;display:flex;gap:6px;align-items:center"><label for="topN">Show</label><select id="topN"><option>25</option><option selected>50</option><option>100</option><option value="99999">All</option></select></div>
+      <button class="btn" id="dl" hidden>Download CSV</button>
+      <button class="btn" id="cp">Copy CSV</button>
+      <span class="msg" id="msg" role="status"></span>
+    </div>
+    <div class="scroll"><table class="t"><thead><tr><th>#</th><th>Site</th><th>Brand / type</th><th>Borough</th><th class="n">Score</th><th class="n">Gyms 1 km</th><th class="n">Aged 15–34</th><th class="n">Nearest smoothie</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+</div>
+
+<style>
+.method{padding:8px 16px 40px;color:var(--mute);font-size:14px}
+.method h2{color:var(--ink);font-size:19px;margin:12px 0 6px}
+.method ul{margin:6px 0;padding-left:20px}.method li{margin:3px 0}
+.method .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+</style>
+<div class="wrap method"><div class="cols">
+  <div><h2>Confirmed sites</h2><ul>
+    <li><b>Costa Express sites:</b> machines listed as Costa Express on Costa's own store finder, inside the boroughs shown. Listings whose map pin and postcode were more than 3 km apart were left out.</li>
+    <li><b>Sites with no Costa machine:</b> OpenStreetMap convenience stores and fuel stations matched to a food retailer on the Food Standards Agency register, within 50 m, or within 150 m with a matching name. Any site within 80 m of a Costa Express machine counts as a Costa site. London's shops are packed much closer together, so its 50 m match is more lenient than Manchester's.</li>
+    <li><b>Smoothie, juice and shake outlets:</b> businesses on the Food Standards Agency register with those words in their name, excluding burger and takeaway shops.</li></ul></div>
+  <div><h2>How the score works</h2><ul>
+    <li>Each factor becomes a percentile across all sites in <b>both cities together</b>. The score is the weighted average of those percentiles, so scores can be compared directly between cities.</li>
+    <li><b>Costa presence:</b> half for a machine on site, half for other Costa machines within 1 km. <b>Demographics:</b> Census 2021 figures for the site's neighbourhood. <b>Gyms</b> within 1 km. <b>Schools and colleges:</b> schools within 1 km, plus universities and colleges within 1.5 km. <b>Distance:</b> further from existing smoothie outlets scores higher.</li>
+    <li>The score ranks sites against each other. It does not forecast sales.</li></ul></div>
+  <div><h2>Sources</h2><ul>
+    <li>Costa store finder (costa.co.uk), with postcodes checked by postcodes.io; OpenStreetMap contributors (ODbL); Food Standards Agency hygiene ratings register (OGL); ONS Census 2021 tables TS001, TS007A and TS062 via Nomis (OGL); ONS boundaries for local authorities (Dec 2024) and middle layer super output areas (2021) (OGL).</li>
+    <li>All data was collected on 20 Dec 2026. Brands and site types are read from site names. Gym and school counts from OpenStreetMap may be incomplete.</li></ul></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const F=[
+ {k:'costa',l:'Costa presence',w:3},{k:'young',l:'Aged 15 to 34',w:2},{k:'stud',l:'Students',w:1},{k:'prof',l:'Professionals',w:1},
+ {k:'dens',l:'Population density',w:2},{k:'gym',l:'Gyms nearby',w:2},{k:'edu',l:'Schools and colleges',w:1},{k:'gap',l:'Distance from smoothie outlets',w:1}];
+const PRE={'Balanced':{costa:3,young:2,stud:1,prof:1,dens:2,gym:2,edu:1,gap:1},'Proven demand':{costa:5,young:1,stud:0,prof:1,dens:2,gym:1,edu:0,gap:1},'Young and students':{costa:2,young:5,stud:4,prof:0,dens:2,gym:2,edu:4,gap:1},'Health and fitness':{costa:2,young:2,stud:1,prof:3,dens:1,gym:5,edu:0,gap:2}};
+$('sliders').innerHTML=F.map(f=>`<div class="sl"><label for="w_${f.k}">${f.l}</label><output id="o_${f.k}">${f.w}</output><input type="range" id="w_${f.k}" min="0" max="5" step="1" value="${f.w}"></div>`).join('');
+$('presets').innerHTML=Object.keys(PRE).map((n,i)=>`<button class="btn${i?'':' on'}" data-p="${n}">${n}</button>`).join('');
+const W=()=>Object.fromEntries(F.map(f=>[f.k,+$('w_'+f.k).value]));
+const ramp=d3.scaleLinear().domain([0,.33,.66,1]).range(['#3b4fd8','#4fc1c6','#f7e463','#e8452c']).clamp(true);
+const pctFn=vals=>{const s=[...vals].sort((a,b)=>a-b),n=s.length;return v=>{const lo=d3.bisectLeft(s,v),hi=d3.bisectRight(s,v);return n>1?((lo+hi-1)/2)/(n-1):.5}};
+let D=null,R=[],ALL=[],VIS=[];
+
+$('cities').innerHTML=[0,1].map(i=>`<section class="city" id="city${i}"><h2><span id="cn${i}">${i?'Greater London':'Greater Manchester'}</span><small id="cs${i}">Loading…</small></h2>
+ <div class="big"><div class="m"><b id="km${i}">…</b><span>sites at or above your minimum score</span></div><div class="c"><b id="kc${i}">…</b><span>of which already have Costa Express</span></div><div class="g"><b id="kg${i}">…</b><span>of which have no Costa machine yet</span></div></div>
+ <div class="map" id="map${i}" role="region" aria-label="Map of ${i?'Greater London':'Greater Manchester'} sites"></div>
+ <div class="mrow"><div class="f" style="display:flex;gap:6px;align-items:center"><label for="fLa${i}">Borough</label><select id="fLa${i}"><option value="">All boroughs</option></select></div></div>
+ <div class="legend"><span>Score</span><span class="bar"></span><span><i style="background:var(--c3);box-shadow:0 0 0 2px #fff"></i>Costa Express</span><span><i style="background:var(--c2);width:7px;height:7px"></i>No Costa machine yet</span><span><i style="background:#ff8fd8;border-radius:1px;transform:rotate(45deg)"></i>Smoothie outlet</span><span id="ck${i}"></span></div></section>`).join('');
+
+const bar=$('cs0');
+fetch('gm_london_sites.json').then(async r=>{
+ const len=+r.headers.get('content-length')||1000000;const rd=r.body.getReader();let got=0,chunks=[];
+ for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;$('cs0').textContent=$('cs1').textContent=`Loading data ${Math.min(99,Math.round(100*got/len))}%`}
+ const txt=new TextDecoder().decode(await new Blob(chunks).arrayBuffer());init(JSON.parse(txt))}).catch(()=>{$('cs0').textContent=$('cs1').textContent='Data could not load. Reload the page.'});
+
+function init(d){
+ D=d;
+ d.regions.forEach((g,ri)=>{
+  const ms=g.msoa.map(m=>({cd:m[0],nm:m[1],pop:m[2],dens:m[3],y:m[4],st:m[5],pro:m[6],lat:m[7],lon:m[8],poly:m[9]}));
+  const sites=g.sites.map((s,i)=>({ri,i,lat:s[0],lon:s[1],b:s[2],t:d.types[s[3]],la:g.las[s[4]],c:s[5],cf:s[6],ic:s[7],g:s[8],s:s[9],e:s[10],k:s[11],d:s[12],m:ms[s[13]],lb:s[14],pc:s[15]}));
+  const map=L.map('map'+ri,{preferCanvas:true,zoomSnap:.25,minZoom:8,maxZoom:17});
+  map.attributionControl.setPrefix('');map.attributionControl.addAttribution('© OpenStreetMap contributors · ONS · FSA · Costa store finder');
+  for(const [n,z] of [['choro',300],['bound',330],['heatp',340]]){map.createPane(n).style.zIndex=z}
+  ['choro','bound','heatp'].forEach(n=>map.getPane(n).style.pointerEvents='none');
+  const rChoro=L.canvas({pane:'choro'}),rBound=L.canvas({pane:'bound'}),rPts=L.canvas({padding:.3});
+  const allRings=[];
+  g.la.forEach((rings,i)=>{rings.forEach(r=>allRings.push(r));L.polygon(rings,{renderer:rBound,color:'#5c6ab8',weight:1,fill:false,interactive:false}).addTo(map);
+   if(ri===0||g.las.length<=12||rings[0].length>40){const c=L.polygon(rings).getBounds().getCenter();L.marker(c,{interactive:false,icon:L.divIcon({className:'lalbl',html:esc(g.las[i]),iconSize:null})}).addTo(map)}});
+  map.fitBounds(L.latLngBounds(allRings.flat()),{padding:[8,8]});
+  const comp=L.layerGroup(g.comp.map(c=>L.marker([c[0],c[1]],{icon:L.divIcon({className:'',html:'<div class="cmpm"></div>',iconSize:[8,8]})}).bindPopup(`<div class="pp"><h3>${esc(c[2])}</h3><div class="sub">Smoothie, juice or shake outlet · Food Standards Agency register</div></div>`))).addTo(map);
+  const gym=L.layerGroup(g.gyms.map(p=>L.circleMarker(p,{renderer:rPts,radius:2,stroke:false,fillColor:'#9fe3e6',fillOpacity:.8,interactive:false})));
+  const edu=L.layerGroup(g.edu.map(e=>L.circleMarker([e[0],e[1]],{renderer:rPts,radius:4.5,color:'#f7e463',weight:1.5,fill:false}).bindTooltip(esc(e[2]||(e[3]=='u'?'University':'College')))));
+  R.push({g,ms,sites,map,rChoro,rPts,siteLayer:L.layerGroup().addTo(map),comp,gym,edu,choro:null,heat:null});
+  $('fLa'+ri).insertAdjacentHTML('beforeend',[...g.las].sort().map(v=>`<option>${esc(v)}</option>`).join(''));
+  $('fLa'+ri).addEventListener('change',update);
+  ALL.push(...sites);
+ });
+ $('fType').insertAdjacentHTML('beforeend',d.types.map(v=>`<option>${esc(v)}</option>`).join(''));
+ const mkP=arr=>({k:pctFn(arr.map(s=>s.k)),y:pctFn(arr.map(s=>s.m.y)),st:pctFn(arr.map(s=>s.m.st)),pro:pctFn(arr.map(s=>s.m.pro)),dens:pctFn(arr.map(s=>s.m.dens)),g:pctFn(arr.map(s=>s.g)),e:pctFn(arr.map(s=>s.e)),s:pctFn(arr.map(s=>s.s)),d:pctFn(arr.map(s=>s.d))});
+ const comp=(s,P)=>({costa:.5*s.c+.5*P.k(s.k),young:P.y(s.m.y),stud:P.st(s.m.st),prof:P.pro(s.m.pro),dens:P.dens(s.m.dens),gym:P.g(s.g),edu:.5*P.e(s.e)+.5*P.s(s.s),gap:P.d(s.d)});
+ const PA=mkP(ALL),PC=R.map(r=>mkP(r.sites));
+ for(const s of ALL){s.pAll=comp(s,PA);s.pCity=comp(s,PC[s.ri])}
+ const _unused={k:pctFn(ALL.map(s=>s.k)),y:pctFn(ALL.map(s=>s.m.y)),st:pctFn(ALL.map(s=>s.m.st)),pro:pctFn(ALL.map(s=>s.m.pro)),dens:pctFn(ALL.map(s=>s.m.dens)),g:pctFn(ALL.map(s=>s.g)),e:pctFn(ALL.map(s=>s.e)),s:pctFn(ALL.map(s=>s.s)),d:pctFn(ALL.map(s=>s.d))};
+ R.forEach((r,ri)=>$('cs'+ri).textContent=`${r.sites.filter(s=>s.c).length.toLocaleString()} Costa Express sites · ${r.sites.filter(s=>!s.c).length.toLocaleString()} without`);
+ bind();update();
+}
+
+function update(){
+ if(!D)return;
+ const w=W(),tw=Object.values(w).reduce((a,b)=>a+b,0),thr=+$('thr').value;
+ F.forEach(f=>$('o_'+f.k).textContent=w[f.k]);$('thrOut').textContent=thr;
+ const byCity=$('norm').value==='city';
+ for(const s of ALL){s.p=byCity?s.pCity:s.pAll;let v=0;for(const f of F)v+=w[f.k]*s.p[f.k];s.sc=tw?100*v/tw:0}
+ if(byCity){R.forEach(r=>{const pr=pctFn(r.sites.map(s=>s.sc));r.sites.forEach(s=>s.ps=100*pr(s.sc))})}
+ else{const pr=pctFn(ALL.map(s=>s.sc));for(const s of ALL)s.ps=100*pr(s.sc)}
+ $('normNote').textContent=byCity?`Each city is scored on its own, so ${thr} means a site beats about ${thr}% of sites in its own city. Use this to pick sites within a city. Counts are then not comparable between cities.`:`Scores are percentiles across both cities together, so ${thr} means a site beats about ${thr}% of all ${ALL.length.toLocaleString()} sites. Counts can be compared directly between cities.`;
+ const sc=$('showCosta').checked,sg=$('showGap').checked,ft=$('fType').value,om=$('onlyMatch').checked;
+ const ord=[...ALL].sort((a,b)=>b.ps-a.ps);ord.forEach((s,i)=>s.rk=i+1);R.forEach(r=>[...r.sites].sort((a,b)=>b.ps-a.ps).forEach((s,i)=>s.rkc=i+1));
+ VIS=ord.filter(s=>(s.c?sc:sg)&&(!ft||s.t==ft)&&(!$('fLa'+s.ri).value||s.la==$('fLa'+s.ri).value));
+ R.forEach((r,ri)=>{
+  r.siteLayer.clearLayers();
+  const vis=VIS.filter(s=>s.ri===ri),m=vis.filter(s=>s.ps>=thr);
+  $('km'+ri).textContent=m.length.toLocaleString();$('kc'+ri).textContent=m.filter(s=>s.c).length.toLocaleString();$('kg'+ri).textContent=m.filter(s=>!s.c).length.toLocaleString();
+  [...(om?m:vis)].reverse().forEach(s=>{const hit=s.ps>=thr;const col=ramp(s.ps/100);
+   const mk=L.circleMarker([s.lat,s.lon],s.c?{renderer:r.rPts,radius:hit?5.5:4,color:'#f7e463',weight:hit?2:1,fillColor:col,fillOpacity:hit?1:.35,opacity:hit?1:.4}:{renderer:r.rPts,radius:hit?4:2.6,stroke:false,fillColor:col,fillOpacity:hit?.95:.3});
+   mk.bindPopup(()=>pop(s,W()),{maxWidth:300});s.mk=mk;mk.addTo(r.siteLayer)});
+  if($('heat').checked)drawHeat(r);
+ });
+ compare(thr);table();
+}
+function pop(s,w){
+ const rows=F.filter(f=>w[f.k]>0).map(f=>`<tr><td>${f.l}</td><td>${Math.round(100*s.p[f.k])}</td></tr>`).join('');
+ const conf=s.c?(s.cf?'Listed on Costa store finder; postcode checked':'Listed on Costa store finder; postcode not recognised'):(s.cf==2?'OpenStreetMap entry matched by name to the Food Standards Agency register':'OpenStreetMap entry with a food retailer within 50 m on the Food Standards Agency register');
+ return `<div class="pp"><h3>${esc(s.lb||s.b)}</h3><div class="sub">${esc(s.b)} · ${esc(s.t)} · ${esc(s.la)}${s.pc?' · '+esc(s.pc):''}</div>
+ <div>${s.c?`<span class="pill c">Costa Express${s.ic?' · iced drinks':''}</span>`:'<span class="pill">No Costa machine yet</span>'}</div>
+ <div style="margin-top:6px"><span class="sc">${s.ps.toFixed(0)}</span> / 100 · rank ${s.rkc.toLocaleString()} of ${R[s.ri].sites.length.toLocaleString()} in ${s.ri?'London':'Manchester'}</div>
+ <table>${rows}</table>
+ <table style="margin-top:6px"><tr><td>Other Costa machines within 1 km</td><td>${s.k}</td></tr><tr><td>Gyms within 1 km</td><td>${s.g}</td></tr><tr><td>Nearest smoothie or juice outlet</td><td>${(+s.d).toFixed(1)} km</td></tr>
+ <tr><td>${esc(s.m.nm)}: aged 15 to 34</td><td>${s.m.y}%</td></tr><tr><td>Students / professionals</td><td>${s.m.st}% / ${Math.round(s.m.pro)}%</td></tr><tr><td>Residents per km²</td><td>${s.m.dens.toLocaleString()}</td></tr></table>
+ <div class="src">${conf}</div></div>`}
+function compare(thr){
+ const st=[0,1].map(ri=>{const v=VIS.filter(s=>s.ri===ri),m=v.filter(s=>s.ps>=thr);const by=t=>m.filter(s=>s.t==t).length;
+  const la={};m.forEach(s=>la[s.la]=(la[s.la]||0)+1);const top=Object.entries(la).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([l,n])=>`${esc(l)} (${n})`).join(', ');
+  return {n:v.length,m:m.length,pct:v.length?100*m.length/v.length:0,c:m.filter(s=>s.c).length,g:m.filter(s=>!s.c).length,f:by('Forecourt'),cv:by('Convenience'),sm:by('Supermarket')+by('Travel & other'),avg:m.length?d3.mean(m,s=>s.ps):0,top,comp:R[ri].g.comp.length}});
+ const row=(l,f)=>`<tr><td>${l}</td><td class="n">${f(st[0])}</td><td class="n">${f(st[1])}</td></tr>`;
+ const n=x=>x.toLocaleString();
+ $('cmpTitle').textContent=`Sites scoring ${thr} or more`;
+ $('cmpRows').innerHTML=[
+  row('<b>Matching sites</b>',s=>`<b>${n(s.m)}</b>`),
+  row('Share of sites shown that match',s=>s.pct.toFixed(0)+'%'),
+  row('Matching, with Costa Express',s=>n(s.c)),
+  row('Matching, no Costa machine yet',s=>n(s.g)),
+  row('Matching convenience stores',s=>n(s.cv)),
+  row('Matching forecourts',s=>n(s.f)),
+  row('Matching supermarkets and other',s=>n(s.sm)),
+  row('Average score of matching sites',s=>s.avg.toFixed(0)),
+  row('Boroughs with most matches',s=>`<span style="font-size:12px">${s.top||'–'}</span>`),
+  row('Sites shown under current filters',s=>n(s.n)),
+  row('Smoothie, juice and shake outlets in city',s=>n(s.comp))].join('');
+}
+function table(){
+ const thr=+$('thr').value,rc=$('rCity').value,n=+$('topN').value;
+ const list=VIS.filter(s=>s.ps>=thr&&(rc===''||s.ri===+rc));
+ $('rankTitle').textContent=`Top ${Math.min(n,list.length).toLocaleString()} of ${list.length.toLocaleString()} matching sites`;
+ $('rows').innerHTML=list.slice(0,n).map((s,i)=>`<tr class="click" data-r="${s.ri}" data-i="${s.i}"><td class="n">${i+1}</td><td>${esc(s.lb||s.b)} ${s.c?'<span class="pill c">Costa</span>':''}${rc===''?`<br><small style="color:var(--mute)">${s.ri?'London':'Manchester'}</small>`:''}${s.pc?`<br><small style="color:var(--mute)">${esc(s.pc)}</small>`:''}</td><td>${esc(s.b)}<br><small style="color:var(--mute)">${esc(s.t)}</small></td><td>${esc(s.la)}</td><td class="n"><span class="sbar" style="width:${Math.max(4,s.ps*.45)}px;background:${ramp(s.ps/100)}"></span>${s.ps.toFixed(0)}</td><td class="n">${s.g}</td><td class="n">${Math.round(s.m.y)}%</td><td class="n">${(+s.d).toFixed(1)} km</td></tr>`).join('')||'<tr><td colspan="8">No sites match. Try lowering the minimum score.</td></tr>';
+}
+function drawChoro(){
+ const v=$('choro').value;
+ R.forEach((r,ri)=>{if(r.choro){r.map.removeLayer(r.choro);r.choro=null}$('ck'+ri).innerHTML='';if(!v)return;
+  const all=R.flatMap(x=>x.ms.map(m=>m[v]));const q=d3.scaleQuantile().domain(all).range(['#14205a','#1d3a86','#2a6aa8','#3f9db6','#7fd0c0']);
+  r.choro=L.layerGroup(r.ms.filter(m=>m.poly&&m.poly.length).map(m=>L.polygon(m.poly,{renderer:r.rChoro,interactive:false,color:'#081030',weight:.3,fillColor:q(m[v]),fillOpacity:.9}))).addTo(r.map);
+  $('ck'+ri).innerHTML=`<span>${{y:'Aged 15–34',st:'Students',pro:'Professionals',dens:'Density'}[v]}</span>`+q.range().map(c=>`<span style="display:inline-block;width:14px;height:8px;background:${c}"></span>`).join('')+'<span>low → high (fifths, both cities)</span>';
+ });
+}
+function dropHeat(r){if(!r.heat)return;if(r.heat._canvas)r.map.getPanes().overlayPane.appendChild(r.heat._canvas);r.map.removeLayer(r.heat);r.heat=null}
+function drawHeat(r){dropHeat(r);r.heat=L.heatLayer(r.sites.filter(s=>s.c).map(s=>[s.lat,s.lon,1]),{radius:20,blur:16,maxZoom:13,gradient:{.2:'#3b4fd8',.45:'#4fc1c6',.7:'#f7e463',1:'#e8452c'}}).addTo(r.map);if(r.heat._canvas){r.heat._canvas.style.pointerEvents='none';r.map.getPane('heatp').appendChild(r.heat._canvas)}}
+function csv(){
+ const w=W(),thr=+$('thr').value,hd=['city','rank_in_city','site','brand','site_type','borough','postcode','has_costa_express','score','meets_minimum_'+thr,'lat','lon','other_costa_within_1km','gyms_within_1km','schools_within_1km','unis_colleges_within_1_5km','nearest_smoothie_km','msoa_code','msoa_name','msoa_pct_aged_15_34','msoa_pct_students','msoa_pct_managerial_professional','msoa_residents_per_km2',...F.map(f=>'weight_'+f.k)];
+ const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};const rk=[0,0];
+ const lines=VIS.map(s=>[s.ri?'Greater London':'Greater Manchester',++rk[s.ri],s.lb,s.b,s.t,s.la,s.pc,s.c?'yes':'no',s.ps.toFixed(1),s.ps>=thr?'yes':'no',s.lat,s.lon,s.k,s.g,s.s,s.e,s.d,s.m.cd,s.m.nm,s.m.y,s.m.st,s.m.pro,s.m.dens,...F.map(f=>w[f.k])].map(q).join(','));
+ return [hd.join(','),...lines].join('\n')}
+function bind(){
+ F.forEach(f=>$('w_'+f.k).addEventListener('input',()=>{document.querySelectorAll('#presets .btn').forEach(b=>b.classList.remove('on'));update()}));
+ $('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRE[b.dataset.p];F.forEach(f=>$('w_'+f.k).value=p[f.k]);document.querySelectorAll('#presets .btn').forEach(x=>x.classList.toggle('on',x==b));update()});
+ $('thr').addEventListener('input',update);$('norm').addEventListener('change',update);
+ ['onlyMatch','showCosta','showGap','fType'].forEach(id=>$(id).addEventListener('change',update));
+ ['topN','rCity'].forEach(id=>$(id).addEventListener('change',table));
+ $('choro').addEventListener('change',drawChoro);
+ $('heat').addEventListener('change',e=>R.forEach(r=>e.target.checked?drawHeat(r):dropHeat(r)));
+ for(const [id,k] of [['lComp','comp'],['lGym','gym'],['lEdu','edu']])$(id).addEventListener('change',e=>R.forEach(r=>e.target.checked?r[k].addTo(r.map):r.map.removeLayer(r[k])));
+ $('rows').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=R[+tr.dataset.r],s=r.sites[+tr.dataset.i];r.map.flyTo([s.lat,s.lon],15,{duration:.6});setTimeout(()=>s.mk&&s.mk.openPopup(),650);$('map'+tr.dataset.r).scrollIntoView({behavior:'smooth',block:'center'})});
+ $('cp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(csv());$('msg').textContent=`Copied ${VIS.length.toLocaleString()} rows. Paste into Excel or Sheets.`}catch(e){$('msg').textContent='Copy was blocked by the browser.'}});
+ $('dl').hidden=false;$('dl').addEventListener('click',()=>{const u=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));const x=document.createElement('a');x.href=u;x.download='smoothie-sites-manchester-london.csv';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);$('msg').textContent='CSV downloaded.'});
+ //addEventListener('claude:export',e=>e.detail.setRows('table.t',VIS.filter(s=>s.ps>=+$('thr').value).map(s=>({City:s.ri?'Greater London':'Greater Manchester',Site:s.lb,Brand:s.b,Type:s.t,Borough:s.la,Postcode:s.pc,'Costa Express':s.c?'yes':'no',Score:s.ps.toFixed(0)}))));
+}
+}
+</script>
+</body>
+</html>
